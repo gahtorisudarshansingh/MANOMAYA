@@ -17,6 +17,8 @@ import {
   Sun,
   Target,
   Utensils,
+  Volume2,
+  VolumeX,
   Wallet,
   X,
 } from 'lucide-react';
@@ -52,7 +54,12 @@ import { THEMES } from './data/seedData';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePlannerStore } from './hooks/usePlannerStore';
 import type { NavSection, PlannerMode, PlannerTask } from './types/planner';
-import { playGentleChime } from './utils/audio';
+import {
+  getModeSoundsEnabled,
+  playGentleChime,
+  playModeTransitionSound,
+  setModeSoundsEnabled,
+} from './utils/audio';
 import { isWithinQuietHours, todayKey } from './utils/dates';
 
 const NAV_GROUPS: {
@@ -231,10 +238,32 @@ export default function App() {
   const [focusTask, setFocusTask] = useState<PlannerTask | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [modeSoundsOn, setModeSoundsOn] = useState<boolean>(() => getModeSoundsEnabled());
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const firedRemindersRef = useRef<Set<string>>(new Set());
   const mobileScrollRef = useRef<HTMLDivElement>(null);
+
+  const switchMode = useCallback(
+    (nextMode: PlannerMode) => {
+      if (nextMode !== preferences.mode) {
+        playModeTransitionSound(nextMode);
+      }
+      store.setMode(nextMode);
+    },
+    [preferences.mode, store],
+  );
+
+  const toggleModeSounds = useCallback(() => {
+    setModeSoundsOn((prev) => {
+      const next = !prev;
+      setModeSoundsEnabled(next);
+      if (next) {
+        playModeTransitionSound(preferences.mode);
+      }
+      return next;
+    });
+  }, [preferences.mode]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -359,14 +388,14 @@ export default function App() {
     setActiveSection(section);
     setMobileMenuOpen(false);
     if (preferences.mode === 'focus' || preferences.mode === 'foggy' || preferences.mode === 'lowbattery') {
-      store.setMode('standard');
+      switchMode('standard');
     }
     scrollToTop();
   };
 
   const handleStartFocus = (task?: PlannerTask) => {
     setFocusTask(task ?? null);
-    store.setMode('focus');
+    switchMode('focus');
     scrollToTop();
   };
 
@@ -374,7 +403,7 @@ export default function App() {
     setSelectedDate(dateKey);
     setActiveSection('daily');
     if (preferences.mode === 'focus' || preferences.mode === 'foggy' || preferences.mode === 'lowbattery') {
-      store.setMode('standard');
+      switchMode('standard');
     }
     scrollToTop();
   };
@@ -401,7 +430,7 @@ export default function App() {
         <FocusModeView
           store={store}
           initialTask={focusTask}
-          onExit={() => store.setMode('standard')}
+          onExit={() => switchMode('standard')}
         />
       );
     }
@@ -410,7 +439,7 @@ export default function App() {
       return (
         <FoggyModeView
           store={store}
-          onExit={() => store.setMode('standard')}
+          onExit={() => switchMode('standard')}
         />
       );
     }
@@ -419,7 +448,7 @@ export default function App() {
       return (
         <LowBatteryModeView
           store={store}
-          onExit={() => store.setMode('standard')}
+          onExit={() => switchMode('standard')}
         />
       );
     }
@@ -535,9 +564,21 @@ export default function App() {
             {/* Bottom Mode Switcher with isolated morphing active pill */}
             <div className="space-y-3 pt-3.5 border-t" style={{ borderColor: 'var(--mm-border-subtle)' }}>
               <div>
-                <p className="px-2 mb-1.5 text-[11px] font-medium" style={{ color: 'var(--mm-ink-subtle)' }}>
-                  Mode
-                </p>
+                <div className="flex items-center justify-between px-2 mb-1.5">
+                  <p className="text-[11px] font-medium" style={{ color: 'var(--mm-ink-subtle)' }}>
+                    Mode
+                  </p>
+                  <button
+                    type="button"
+                    onClick={toggleModeSounds}
+                    className="p-1 rounded-full cursor-pointer transition-opacity hover:opacity-100 opacity-75"
+                    style={{ color: modeSoundsOn ? 'var(--mm-accent)' : 'var(--mm-ink-subtle)' }}
+                    aria-label={modeSoundsOn ? 'Mute mode sounds' : 'Enable mode sounds'}
+                    title={modeSoundsOn ? 'Mode sounds on' : 'Mode sounds muted'}
+                  >
+                    {modeSoundsOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
                 <LayoutGroup id="mode-switch-group">
                   <div className="grid grid-cols-2 gap-1">
                     {MODE_OPTIONS.map((m) => (
@@ -547,7 +588,7 @@ export default function App() {
                         label={m.label}
                         icon={m.icon}
                         spanFull={m.id === 'standard'}
-                        onClick={() => store.setMode(m.id)}
+                        onClick={() => switchMode(m.id)}
                       />
                     ))}
                   </div>
@@ -717,9 +758,21 @@ export default function App() {
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium mb-2" style={{ color: 'var(--mm-ink-subtle)' }}>
-                    Mode
-                  </p>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs font-medium" style={{ color: 'var(--mm-ink-subtle)' }}>
+                      Mode
+                    </p>
+                    <button
+                      type="button"
+                      onClick={toggleModeSounds}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium mm-muted cursor-pointer"
+                      style={{ color: modeSoundsOn ? 'var(--mm-accent)' : 'var(--mm-ink-subtle)' }}
+                      aria-label={modeSoundsOn ? 'Mute mode sounds' : 'Enable mode sounds'}
+                    >
+                      {modeSoundsOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                      <span>{modeSoundsOn ? 'Sound on' : 'Muted'}</span>
+                    </button>
+                  </div>
                   <div className="grid grid-cols-5 gap-1.5">
                     {MODE_OPTIONS.map((m) => {
                       const Icon = m.icon;
@@ -730,7 +783,7 @@ export default function App() {
                           type="button"
                           whileTap={{ scale: 0.92 }}
                           onClick={() => {
-                            store.setMode(m.id);
+                            switchMode(m.id);
                             setMobileMenuOpen(false);
                           }}
                           className="py-2.5 rounded-[18px] flex flex-col items-center gap-1 text-[10px] font-medium cursor-pointer"

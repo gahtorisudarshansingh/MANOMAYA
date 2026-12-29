@@ -86,6 +86,18 @@ export function PWAInstallButton({ variant = 'secondary', label = 'Install App' 
   );
 }
 
+function getInstallLinkInfo() {
+  if (typeof window === 'undefined') {
+    return { url: '/', isPrivateDevUrl: false };
+  }
+  const url = new URL(window.location.href);
+  const isPrivateDevUrl = url.hostname.startsWith('ais-dev-');
+  if (isPrivateDevUrl) {
+    url.hostname = url.hostname.replace(/^ais-dev-/, 'ais-pre-');
+  }
+  return { url: url.toString(), isPrivateDevUrl };
+}
+
 export function InstallGuideModal({
   open,
   onClose,
@@ -107,10 +119,11 @@ export function InstallGuideModal({
 }) {
   const [tab, setTab] = useState<GuideTab>(defaultTab);
   const [copied, setCopied] = useState(false);
+  const { url: shareableUrl, isPrivateDevUrl } = getInstallLinkInfo();
 
   const handleCopyUrl = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(shareableUrl);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
@@ -172,26 +185,39 @@ export function InstallGuideModal({
           </LiquidButton>
         )}
 
-        {/* Helpful notice when opened inside an embedded frame or Etsy/social in-app viewer */}
-        {(isInIframe || isInAppBrowser) && !isInstallable && (
+        {/* Helpful notice when opened inside an embedded frame, private dev URL, or in-app viewer */}
+        {(isInIframe || isInAppBrowser || isPrivateDevUrl) && !isInstallable && (
           <div className="p-3.5 rounded-[20px] mm-glass-amber text-xs sm:text-sm space-y-2.5">
             <div className="flex items-start gap-2.5">
               <ExternalLink className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--mm-sub-amber-ink)' }} />
               <p style={{ color: 'var(--mm-ink)' }}>
                 {isInAppBrowser
-                  ? 'You opened Steady inside an in-app browser. Copy this link and open it in Safari, Chrome, or Edge to start the install.'
-                  : 'To trigger the one-tap installer, open Steady directly in its own browser tab (Chrome, Edge, or Safari).'}
+                  ? 'Browsers block app installation inside in-app viewers. Open Steady in Safari, Chrome, or Edge to start the install.'
+                  : isPrivateDevUrl
+                    ? 'You are viewing a private preview link (which shows a 403 error on other devices). Open the shared link below, or use Share/Publish first to install on your phone.'
+                    : 'Preview windows block browser installation. Open Steady in its own browser tab to trigger the real one-tap install.'}
               </p>
             </div>
-            <LiquidButton
-              type="button"
-              variant="secondary"
-              onClick={handleCopyUrl}
-              className="px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
-              <span>{copied ? 'Link copied!' : 'Copy app link'}</span>
-            </LiquidButton>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={shareableUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mm-btn-primary px-3.5 py-2 rounded-full text-xs font-medium inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span>Open in new tab to install</span>
+              </a>
+              <LiquidButton
+                type="button"
+                variant="secondary"
+                onClick={handleCopyUrl}
+                className="px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+                <span>{copied ? 'Link copied!' : 'Copy shared link'}</span>
+              </LiquidButton>
+            </div>
           </div>
         )}
 
