@@ -1,0 +1,6 @@
+{
+  "name": "Manomaya — ADHD Life Planner",
+  "description": "An unlimited, offline-first, Apple-inspired ADHD life planner with daily, weekly, and monthly views, habits, meal planning, mindful budgeting, brain dump, dopamine menu, foggy day mode, gentle nudges, and automatic free updates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
